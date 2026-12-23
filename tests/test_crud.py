@@ -1,0 +1,160 @@
+import sqlite3
+
+import pytest
+
+from app import create_app, init_db
+
+
+@pytest.fixture
+def app(tmp_path):
+    test_app = create_app(
+        {
+            "TESTING": True,
+            "SECRET_KEY": "test-key",
+            "DATABASE": str(tmp_path / "students.sqlite3"),
+        }
+    )
+    with test_app.app_context():
+        init_db()
+    yield test_app
+
+
+@pytest.fixture
+def client(app):
+    return app.test_client()
+
+
+def student_form(**overrides):
+    values = {
+        "name": "Alex Morgan",
+        "email": "alex@example.com",
+        "phone": "1234567890",
+        "department": "CSE",
+    }
+    values.update(overrides)
+    return values
+
+
+def get_students(app):
+    db = sqlite3.connect(app.config["DATABASE"])
+    try:
+        return db.execute(
+            "SELECT id, name, email, phone, department FROM students"
+        ).fetchall()
+    finally:
+        db.close()
+
+
+def test_add_student_persists_record_and_shows_success(client, app):
+    response = client.post("/students/add", data=student_form())
+
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/students/1/edit")
+    assert get_students(app) == [
+        (1, "Alex Morgan", "alex@example.com", "1234567890", "CSE")
+    ]
+    assert b"Student added successfully." in client.get(response.headers["Location"]).data
+
+
+def test_existing_add_student_url_still_displays_registration_form(client):
+    response = client.get("/add-student")
+
+    assert response.status_code == 200
+    assert b"Student Registration" in response.data
+
+
+def test_add_student_rejects_duplicate_email_case_insensitively(client, app):
+    client.post("/students/add", data=student_form())
+
+    response = client.post(
+        "/students/add",
+        data=student_form(name="Taylor", email="ALEX@example.com"),
+    )
+
+    assert response.status_code == 400
+    assert b"already exists" in response.data
+    assert len(get_students(app)) == 1
+
+
+def test_add_student_rejects_invalid_form_without_saving(client, app):
+    response = client.post("/students/add", data=student_form(phone="123"))
+
+    assert response.status_code == 400
+    assert b"exactly 10 digits" in response.data
+    assert get_students(app) == []
+
+
+def test_edit_student_updates_record(client, app):
+    client.post("/students/add", data=student_form())
+
+    response = client.post(
+        "/students/1/edit",
+        data=student_form(
+            name="Alex Morgan-Smith",
+            email="alex.smith@example.com",
+            department="IT",
+        ),
+    )
+
+    assert response.status_code == 302
+    assert get_students(app) == [
+        (1, "Alex Morgan-Smith", "alex.smith@example.com", "1234567890", "IT")
+    ]
+    assert b"Student updated successfully." in client.get(response.headers["Location"]).data
+
+
+def test_edit_student_rejects_another_students_email(client, app):
+    client.post("/students/add", data=student_form())
+    client.post(
+        "/students/add",
+        data=student_form(name="Taylor", email="taylor@example.com"),
+    )
+
+    response = client.post(
+        "/students/2/edit", data=student_form(email="alex@example.com")
+    )
+
+    assert response.status_code == 400
+    assert b"already exists" in response.data
+    assert get_students(app)[1][2] == "taylor@example.com"
+
+
+def test_delete_requires_confirmation_page_and_post_removes_record(client, app):
+    client.post("/students/add", data=student_form())
+
+    confirmation = client.get("/students/1/delete")
+    assert confirmation.status_code == 200
+    assert b"Are you sure" in confirmation.data
+    assert len(get_students(app)) == 1
+
+    response = client.post("/students/1/delete")
+
+    assert response.status_code == 302
+    assert response.headers["Location"].endswith("/students/add")
+    assert get_students(app) == []
+    assert b"Student deleted successfully." in client.get(response.headers["Location"]).data
+
+
+@pytest.mark.parametrize(
+    ("path", "method"),
+    [
+        ("/students/999/edit", "get"),
+        ("/students/999/delete", "get"),
+        ("/students/999/delete", "post"),
+    ],
+)
+def test_unknown_student_id_returns_404(client, path, method):
+    response = getattr(client, method)(path)
+
+    assert response.status_code == 404
+
+
+def test_student_can_keep_own_email_when_editing(client, app):
+    client.post("/students/add", data=student_form())
+
+    response = client.post(
+        "/students/1/edit", data=student_form(name="Alex Changed")
+    )
+
+    assert response.status_code == 302
+    assert get_students(app)[0][1:3] == ("Alex Changed", "alex@example.com")

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Confirm Delete | Student Management System{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card shadow">
+            <div class="card-body text-center p-4">
+                <h1 class="h3 text-danger">Delete Student?</h1>
+                <p class="mt-3">
+                    Are you sure you want to delete <strong>{{ student.name }}</strong>
+                    ({{ student.email }})?
+                </p>
+                <p class="text-muted">This action cannot be undone.</p>
+                <form method="post" action="{{ url_for('delete_student', student_id=student.id) }}">
+                    <button type="submit" class="btn btn-danger w-100">Yes, Delete Student</button>
+                </form>
+                <a href="{{ url_for('edit_student', student_id=student.id) }}"
+                   class="btn btn-secondary w-100 mt-2">Cancel</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

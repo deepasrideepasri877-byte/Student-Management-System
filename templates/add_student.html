@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Student Registration | Student Management System{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-7 col-lg-6">
+        <div class="card shadow">
+            <div class="card-header bg-primary text-white text-center">
+                <h1 class="h3 mb-0">Student Registration</h1>
+            </div>
+            <div class="card-body">
+                <form method="post" action="{{ url_for('add_student') }}">
+                    <div class="mb-3">
+                        <label for="name" class="form-label">Student Name</label>
+                        <input id="name" type="text" name="name" class="form-control"
+                               value="{{ values.name }}" minlength="3" maxlength="100"
+                               placeholder="Enter student name" required>
+                        {% if errors.get('name') %}<div class="text-danger small mt-1">{{ errors.name }}</div>{% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <label for="email" class="form-label">Email Address</label>
+                        <input id="email" type="email" name="email" class="form-control"
+                               value="{{ values.email }}" maxlength="254"
+                               placeholder="Enter email address" required>
+                        {% if errors.get('email') %}<div class="text-danger small mt-1">{{ errors.email }}</div>{% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <label for="phone" class="form-label">Phone Number</label>
+                        <input id="phone" type="tel" name="phone" class="form-control"
+                               value="{{ values.phone }}" pattern="[0-9]{10}"
+                               minlength="10" maxlength="10"
+                               placeholder="Enter 10-digit phone number" required>
+                        {% if errors.get('phone') %}<div class="text-danger small mt-1">{{ errors.phone }}</div>{% endif %}
+                    </div>
+                    <div class="mb-3">
+                        <label for="department" class="form-label">Department</label>
+                        <select id="department" name="department" class="form-select" required>
+                            <option value="">Select Department</option>
+                            {% for code, label in departments.items() %}
+                                <option value="{{ code }}" {% if values.department == code %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                        {% if errors.get('department') %}<div class="text-danger small mt-1">{{ errors.department }}</div>{% endif %}
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Register Student</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

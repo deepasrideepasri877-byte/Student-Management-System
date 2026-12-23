@@ -45,6 +45,15 @@ def get_students(app):
         db.close()
 
 
+def add_rejection_trigger(app, sql):
+    db = sqlite3.connect(app.config["DATABASE"])
+    try:
+        db.executescript(sql)
+        db.commit()
+    finally:
+        db.close()
+
+
 def test_add_student_persists_record_and_shows_success(client, app):
     response = client.post("/students/add", data=student_form())
 
@@ -84,6 +93,29 @@ def test_add_student_rejects_invalid_form_without_saving(client, app):
     assert get_students(app) == []
 
 
+def test_add_reports_non_email_database_constraint_failure(client, app):
+    add_rejection_trigger(
+        app,
+        """
+        CREATE TRIGGER reject_insert_name
+        BEFORE INSERT ON students
+        WHEN NEW.name = 'Rejected Name'
+        BEGIN
+            SELECT RAISE(ABORT, 'name rejected by test constraint');
+        END;
+        """,
+    )
+
+    response = client.post(
+        "/students/add", data=student_form(name="Rejected Name")
+    )
+
+    assert response.status_code == 400
+    assert b"database constraint was not satisfied" in response.data
+    assert b"email already exists" not in response.data
+    assert get_students(app) == []
+
+
 def test_edit_student_updates_record(client, app):
     client.post("/students/add", data=student_form())
 
@@ -117,6 +149,30 @@ def test_edit_student_rejects_another_students_email(client, app):
     assert response.status_code == 400
     assert b"already exists" in response.data
     assert get_students(app)[1][2] == "taylor@example.com"
+
+
+def test_edit_reports_non_email_database_constraint_failure(client, app):
+    client.post("/students/add", data=student_form())
+    add_rejection_trigger(
+        app,
+        """
+        CREATE TRIGGER reject_update_name
+        BEFORE UPDATE OF name ON students
+        WHEN NEW.name = 'Rejected Name'
+        BEGIN
+            SELECT RAISE(ABORT, 'name rejected by test constraint');
+        END;
+        """,
+    )
+
+    response = client.post(
+        "/students/1/edit", data=student_form(name="Rejected Name")
+    )
+
+    assert response.status_code == 400
+    assert b"database constraint was not satisfied" in response.data
+    assert b"email already exists" not in response.data
+    assert get_students(app)[0][1] == "Alex Morgan"
 
 
 def test_delete_requires_confirmation_page_and_post_removes_record(client, app):

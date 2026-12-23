@@ -43,6 +43,11 @@ All four form fields are required and validated on the server. Email addresses
 are unique without regard to letter case. Database constraints reinforce the
 validation, and unknown student IDs return HTTP 404.
 
+Student registration, edit, and delete submissions require a Flask-WTF CSRF
+token. The legacy `/add-student` POST endpoint is protected as well. This check
+is scoped to these student mutation routes and does not apply to other project
+features.
+
 ## Run tests
 
 ```powershell
@@ -53,4 +58,7 @@ Tests use temporary SQLite databases and do not modify the regular application
 database.
 
 For deployment, set `SECRET_KEY` to a strong private value and use a production
-WSGI server rather than Flask's development server.
+WSGI server rather than Flask's development server. Set `APP_ENV=production`
+and configure the same `SECRET_KEY` on every worker and across restarts. The
+application rejects a missing production key or one shorter than 32 bytes.
+Generate a suitable value with `python -c "import secrets; print(secrets.token_hex(32))"`.

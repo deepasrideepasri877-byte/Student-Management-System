@@ -1,8 +1,20 @@
+from html.parser import HTMLParser
+from pathlib import Path
 import sqlite3
 
 import pytest
 
 from app import create_app, init_db
+
+
+class FormAttributeParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.forms = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "form":
+            self.forms.append(dict(attrs))
 
 
 @pytest.fixture
@@ -52,6 +64,32 @@ def add_rejection_trigger(app, sql):
         db.commit()
     finally:
         db.close()
+
+
+def test_client_validation_is_scoped_to_student_forms(client):
+    registration = client.get("/students/add")
+    client.post("/students/add", data=student_form())
+    edit = client.get("/students/1/edit")
+    delete = client.get("/students/1/delete")
+
+    registration_forms = FormAttributeParser()
+    registration_forms.feed(registration.get_data(as_text=True))
+    edit_forms = FormAttributeParser()
+    edit_forms.feed(edit.get_data(as_text=True))
+    delete_forms = FormAttributeParser()
+    delete_forms.feed(delete.get_data(as_text=True))
+
+    assert len(registration_forms.forms) == 1
+    assert "data-student-validation" in registration_forms.forms[0]
+    assert len(edit_forms.forms) == 1
+    assert "data-student-validation" in edit_forms.forms[0]
+    assert len(delete_forms.forms) == 1
+    assert "data-student-validation" not in delete_forms.forms[0]
+
+    script_path = Path(__file__).resolve().parents[1] / "static" / "js" / "script.js"
+    script = script_path.read_text(encoding="utf-8")
+    assert 'querySelectorAll("form[data-student-validation]")' in script
+    assert "form.querySelector('[name=\"name\"]')" in script
 
 
 def test_add_student_persists_record_and_shows_success(client, app):

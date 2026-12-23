@@ -12,6 +12,7 @@
                 </p>
                 <p class="text-muted">This action cannot be undone.</p>
                 <form method="post" action="{{ url_for('delete_student', student_id=student.id) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     <button type="submit" class="btn btn-danger w-100">Yes, Delete Student</button>
                 </form>
                 <a href="{{ url_for('edit_student', student_id=student.id) }}"

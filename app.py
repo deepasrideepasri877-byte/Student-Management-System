@@ -15,6 +15,8 @@ from flask import (
     request,
     url_for,
 )
+from flask_wtf.csrf import generate_csrf, validate_csrf
+from wtforms.validators import ValidationError
 
 
 DEPARTMENTS = {
@@ -40,14 +42,34 @@ CREATE TABLE IF NOT EXISTS students (
 
 
 def create_app(test_config=None):
+    test_config = test_config or {}
+    app_environment = test_config.get(
+        "APP_ENV", os.environ.get("APP_ENV", "development")
+    ).lower()
+    secret_key = test_config.get("SECRET_KEY") or os.environ.get("SECRET_KEY")
+
+    if app_environment == "production":
+        if not secret_key:
+            raise RuntimeError(
+                "SECRET_KEY must be configured when APP_ENV is production."
+            )
+        if len(secret_key.encode("utf-8")) < 32:
+            raise RuntimeError(
+                "SECRET_KEY must contain at least 32 bytes in production."
+            )
+
     app = Flask(__name__, instance_relative_config=True)
     app.config.from_mapping(
-        SECRET_KEY=os.environ.get("SECRET_KEY") or secrets.token_hex(32),
+        APP_ENV=app_environment,
+        SECRET_KEY=secret_key or secrets.token_hex(32),
         DATABASE=str(Path(app.instance_path) / "students.sqlite3"),
     )
-    if test_config:
-        app.config.update(test_config)
+    app.config.update(test_config)
     Path(app.instance_path).mkdir(parents=True, exist_ok=True)
+
+    @app.context_processor
+    def provide_csrf_token():
+        return {"csrf_token": generate_csrf}
 
     @app.teardown_appcontext
     def close_db(_error=None):
@@ -72,6 +94,7 @@ def create_app(test_config=None):
         values = {field: "" for field in FIELDS}
         errors = {}
         if request.method == "POST":
+            require_student_csrf_token()
             values = student_form_values(request.form)
             errors = validate_student(values)
             if not errors and email_exists(values["email"]):
@@ -122,6 +145,7 @@ def create_app(test_config=None):
         values = {field: student[field] for field in FIELDS}
         errors = {}
         if request.method == "POST":
+            require_student_csrf_token()
             values = student_form_values(request.form)
             errors = validate_student(values)
             if not errors and email_exists(values["email"], exclude_id=student_id):
@@ -171,6 +195,7 @@ def create_app(test_config=None):
     def delete_student(student_id):
         student = get_student(student_id)
         if request.method == "POST":
+            require_student_csrf_token()
             db = get_db()
             db.execute("DELETE FROM students WHERE id = ?", (student_id,))
             db.commit()
@@ -179,6 +204,13 @@ def create_app(test_config=None):
         return render_template("delete_student.html", student=student)
 
     return app
+
+
+def require_student_csrf_token():
+    try:
+        validate_csrf(request.form.get("csrf_token"))
+    except ValidationError as error:
+        abort(400, description=str(error))
 
 
 def get_db():

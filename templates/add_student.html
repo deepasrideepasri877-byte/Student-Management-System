@@ -9,6 +9,7 @@
             </div>
             <div class="card-body">
                 <form method="post" action="{{ url_for('add_student') }}" data-student-validation>
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
                     {% if errors.get('_form') %}
                         <div class="alert alert-danger" role="alert">{{ errors['_form'] }}</div>
                     {% endif %}

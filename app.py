@@ -88,7 +88,18 @@ def create_app(test_config=None):
                     db.commit()
                 except sqlite3.IntegrityError:
                     db.rollback()
-                    errors["email"] = "A student with this email already exists."
+                    if email_exists(values["email"]):
+                        errors["email"] = (
+                            "A student with this email already exists."
+                        )
+                    else:
+                        current_app.logger.exception(
+                            "Student insert failed due to a database constraint"
+                        )
+                        errors["_form"] = (
+                            "The student could not be saved because a database "
+                            "constraint was not satisfied."
+                        )
                 else:
                     flash("Student added successfully.", "success")
                     return redirect(
@@ -127,7 +138,18 @@ def create_app(test_config=None):
                     db.commit()
                 except sqlite3.IntegrityError:
                     db.rollback()
-                    errors["email"] = "A student with this email already exists."
+                    if email_exists(values["email"], exclude_id=student_id):
+                        errors["email"] = (
+                            "A student with this email already exists."
+                        )
+                    else:
+                        current_app.logger.exception(
+                            "Student update failed due to a database constraint"
+                        )
+                        errors["_form"] = (
+                            "The student could not be saved because a database "
+                            "constraint was not satisfied."
+                        )
                 else:
                     flash("Student updated successfully.", "success")
                     return redirect(

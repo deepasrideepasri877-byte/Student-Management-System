@@ -8,7 +8,7 @@
                 <h1 class="h3 mb-0">Student Registration</h1>
             </div>
             <div class="card-body">
-                <form method="post" action="{{ url_for('add_student') }}">
+                <form method="post" action="{{ url_for('add_student') }}" data-student-validation>
                     {% if errors.get('_form') %}
                         <div class="alert alert-danger" role="alert">{{ errors['_form'] }}</div>
                     {% endif %}

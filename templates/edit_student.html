@@ -8,7 +8,7 @@
                 <h1 class="h3 mb-0">Edit Student Details</h1>
             </div>
             <div class="card-body">
-                <form method="post" action="{{ url_for('edit_student', student_id=student.id) }}">
+                <form method="post" action="{{ url_for('edit_student', student_id=student.id) }}" data-student-validation>
                     {% if errors.get('_form') %}
                         <div class="alert alert-danger" role="alert">{{ errors['_form'] }}</div>
                     {% endif %}
